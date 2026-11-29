@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HTML终端ANSI测试【顺序分步动画版】</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{
+  background:#080808;
+  color:#eee;
+  font-family:Consolas,Monaco,"Microsoft YaHei",monospace;
+  height:100%;
+  font-size:14px;
+}
+body{
+  padding:10px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.input-bar{
+  width:100%;
+}
+#cmd-input{
+  width:calc(100% - 95px);
+  background:#121212;
+  color:#eee;
+  border:1px solid #444;
+  padding:7px 10px;
+  font-family:inherit;
+  font-size:14px;
+  outline:none;
+  border-radius:4px;
+}
+#cmd-input:focus{border-color:#4ade80}
+#cls-btn{
+  width:80px;
+  padding:7px 0;
+  background:#1f1f1f;
+  color:#fff;
+  border:1px solid #444;
+  border-radius:4px;
+  cursor:pointer;
+  font-family:inherit;
+}
+#cls-btn:hover{background:#2d2d2d;border-color:#4ade80}
+.terminal{
+  background:#000;
+  padding:14px;
+  border-radius:8px;
+  white-space:pre-wrap;
+  line-height:1.6;
+  flex:1;
+  overflow:auto;
+  width:100%;
+}
+.c-red{color:#ff5555}
+.c-green{color:#4ade80}
+.c-yellow{color:#fef08a}
+.c-blue{color:#7dd3fc}
+.c-purple{color:#c4b5fd}
+.c-cyan{color:#22d3ee}
+.c-white{color:#ffffff}
+.c-gray{color:#888888}
+.bg-red{background:#ff5555;color:#000}
+.bg-green{background:#4ade80;color:#000}
+.bg-yellow{background:#fef08a;color:#000}
+.bg-blue{background:#7dd3fc;color:#000}
+.bg-purple{background:#c4b5fd;color:#000}
+.bg-cyan{background:#22d3ee;color:#000}
+.bold{font-weight:bold}
+.italic{font-style:italic}
+.underline{text-decoration:underline}
+.uline-double{text-decoration:double underline}
+.line-through{text-decoration:line-through}
+.reverse{background:#eee;color:#000}
+.hidden{color:transparent}
+.blink{animation:blink 0.7s infinite}
+@keyframes blink{0%,48%{opacity:1} 50%,100%{opacity:0}}
+.cursor{
+  display:inline-block;
+  width:7px;
+  height:16px;
+  background:#4ade80;
+  animation:blink 0.6s infinite;
+  vertical-align:middle;
+  margin-left:3px;
+}
+/* 进度条容器：inline-block 保证宽高生效 */
+.progress-box{
+  display:inline-block;
+  vertical-align:middle;
+  width:min(420px, 90%);
+  height:16px;
+  background:#222;
+  border-radius:4px;
+  overflow:hidden;
+  margin:4px 0;
+}
+/* 内部进度条：block 保证 height/width 生效 */
+.progress-inner{
+  display:block;
+  height:100%;
+  width:0%;
+  background:#4ade80;
+  transition:0.15s linear;
+}
+.task-line{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin:2px 0;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.load-spin{
+  display:inline-block;
+  width:15px;height:15px;
+  border:2px solid #333;
+  border-top-color:#4ade80;
+  border-radius:50%;
+  animation:spin 0.6s linear infinite;
+  vertical-align:middle;
+  margin-right:5px;
+}
+@keyframes pulse{0%,100%{opacity:0.3} 50%{opacity:1}}
+.load-pulse{
+  display:inline-block;
+  width:15px;height:15px;
+  background:#4ade80;
+  border-radius:50%;
+  animation:pulse 0.8s infinite;
+  vertical-align:middle;
+  margin-right:5px;
+}
+hr.term-line{
+  border:none;height:1px;background:#333;margin:6px 0;
+}
+.color-block{
+  display:inline-block;
+  width:14px;height:14px;
+  margin:1px;
+}
+</style>
+</head>
+<body>
+<div class="input-bar">
+  <input id="cmd-input" placeholder="输入 test 开始顺序播放，↑↓调取历史命令">
+  <button id="cls-btn">清屏 cls</button>
+</div>
+<div class="terminal" id="term"></div>
+<script>
+const term = document.getElementById('term');
+const cmdInput = document.getElementById('cmd-input');
+const clsBtn = document.getElementById('cls-btn');
+let history = [];
+let historyPtr = -1;
+let running = false;
+
+function print(html=''){
+  const div = document.createElement('div');
+  div.innerHTML = html;
+  term.appendChild(div);
+  term.scrollTop = term.scrollHeight;
+  return div;
+}
+function addPrompt(){
+  const p = document.createElement('div');
+  p.innerHTML = `<span class="c-green">root@ansi-test:~$</span> <span class="cursor"></span>`;
+  term.appendChild(p);
+  term.scrollTop = term.scrollHeight;
+}
+function sleep(ms){
+  return new Promise(resolve=>setTimeout(resolve,ms));
+}
+
+// 按顺序分步执行
+async function runSequenceTest(){
+  if(running) return;
+  running = true;
+  term.innerHTML = '';
+
+  print(`<span class="c-green bold">==================== ANSI 终端完整特性测试 ====================</span>`);
+  await sleep(700);
+
+  print('');
+  print(`<span class="c-yellow bold">[1] 基础8色前景</span>`);
+  print(`<span class="c-red">红色</span> <span class="c-green">绿色</span> <span class="c-yellow">黄色</span> <span class="c-blue">蓝色</span> <span class="c-purple">紫色</span> <span class="c-cyan">青色</span> <span class="c-white">白色</span> <span class="c-gray">灰色</span>`);
+  await sleep(1000);
+
+  print('');
+  print(`<span class="c-yellow bold">[2] 基础8色背景</span>`);
+  print(`<span class="bg-red">红底</span> <span class="bg-green">绿底</span> <span class="bg-yellow">黄底</span> <span class="bg-blue">蓝底</span> <span class="bg-purple">紫底</span> <span class="bg-cyan">青底</span>`);
+  await sleep(1000);
+
+  print('');
+  print(`<span class="c-yellow bold">[3] 文本样式合集</span>`);
+  print(`<span class="bold">粗体</span> <span class="italic">斜体</span> <span class="underline">单下划线</span> <span class="uline-double">双下划线</span> <span class="line-through">删除线</span>`);
+  print(`<span class="reverse">反转色</span> <span class="hidden">隐藏文字（看不见）</span> <span class="blink">闪烁文字</span>`);
+  await sleep(1000);
+
+  print('');
+  print(`<span class="c-yellow bold">[4] 加载Spinner</span>`);
+  const spinLine = print(`<span class="load-spin"></span>转圈加载中`);
+  await sleep(1200);
+  spinLine.innerHTML = `<span class="c-green">✅ 转圈加载完成</span>`;
+  const pulseLine = print(`<span class="load-pulse"></span>脉冲加载中`);
+  await sleep(1200);
+  pulseLine.innerHTML = `<span class="c-green">✅ 脉冲加载完成</span>`;
+  await sleep(600);
+
+  print('');
+  print(`<span class="c-yellow bold">[5] 单文件进度条</span>`);
+  print(`文件下载：`);
+  const pbBox = document.createElement('div');
+  pbBox.className = 'progress-box';
+  const pbInner = document.createElement('div');
+  pbInner.className = 'progress-inner';
+  pbBox.appendChild(pbInner);
+  term.appendChild(pbBox);
+  term.scrollTop = term.scrollHeight;
+  // 【修复】步长 3 无法正好落在 100（最大只到 99），循环结束后强制补到 100%
+  for(let i=0;i<=100;i+=3){
+    pbInner.style.width = Math.min(i,100)+'%';
+    await sleep(100);
+  }
+  pbInner.style.width = '100%';
+  await sleep(300);
+  print(`<span class="c-green">✅单文件加载完毕</span>`);
+  await sleep(800);
+
+  print('');
+  print(`<span class="c-yellow bold">[6] 多任务并行进度</span>`);
+  const taskList = [
+    {name:"任务A",dom:null,val:0},
+    {name:"任务B",dom:null,val:0},
+    {name:"任务C",dom:null,val:0}
+  ];
+  for(let t of taskList){
+    const line = document.createElement('div');
+    line.className = 'task-line';
+    const label = document.createElement('span');
+    label.textContent = t.name;
+    const box = document.createElement('div');
+    box.className = 'progress-box';
+    const bar = document.createElement('div');
+    bar.className = 'progress-inner';
+    box.appendChild(bar);
+    line.appendChild(label);
+    line.appendChild(box);
+    term.appendChild(line);
+    t.dom = bar;
+  }
+  term.scrollTop = term.scrollHeight;
+  // 每轮至少推进 1%，保证最终都能到 100%
+  while(taskList.some(x=>x.val<100)){
+    for(let t of taskList){
+      if(t.val<100){
+        t.val += 1 + Math.floor(Math.random()*5);
+        if(t.val>100) t.val=100;
+        t.dom.style.width = t.val+'%';
+      }
+    }
+    await sleep(80);
+  }
+  print(`<span class="c-green">✅ 多文件加载完毕</span>`);
+  await sleep(800);
+
+  print('');
+  print(`<span class="c-yellow bold">[7] 随机彩色色块</span>`);
+  const wrap = document.createElement('div');
+  for(let i=0;i<48;i++){
+    const c = document.createElement('span');
+    c.className='color-block';
+    const r = Math.floor(Math.random()*256);
+    const g = Math.floor(Math.random()*256);
+    const b = Math.floor(Math.random()*256);
+    c.style.background = `rgb(${r},${g},${b})`;
+    wrap.appendChild(c);
+  }
+  term.appendChild(wrap);
+  await sleep(1000);
+
+  print('');
+  print(`<span class="c-yellow bold">[8] 柱状图测试</span>`);
+  drawBarChart([12,33,19,45,27,56]);
+  await sleep(1000);
+
+  print('');
+  print(`<span class="c-yellow bold">[9] ASCII方框</span>`);
+  print(`┌─────────────────────┐`);
+  print(`│  方框文本框示例    │`);
+  print(`└─────────────────────┘`);
+  print(`<hr class="term-line">`);
+  print(`<span class="c-cyan bold">命令：help / test / clear / time / beep / random / chart</span>`);
+  print('');
+
+  running = false;
+  addPrompt();
+}
+
+function drawBarChart(data){
+  const max = Math.max(...data);
+  for(let v of data){
+    const ratio = v/max;
+    const len = Math.floor(ratio*25);
+    const bar = '█'.repeat(len);
+    print(`<span class="c-cyan">${v.toString().padStart(3)}</span> | <span class="c-green">${bar}</span>`);
+  }
+}
+function randomColorText(){
+  const txt = "随机彩色文字测试 ABC123 !@#";
+  let html = "";
+  for(let ch of txt){
+    const r = Math.floor(Math.random()*256);
+    const g = Math.floor(Math.random()*256);
+    const b = Math.floor(Math.random()*256);
+    html += `<span style="color:rgb(${r},${g},${b})">${ch}</span>`;
+  }
+  print(html);
+}
+function beep(){
+  try{
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.frequency.value = 800;
+    osc.start();
+    setTimeout(()=>osc.stop(),120);
+  }catch(e){
+    print(`<span class="c-red">⚠️ 浏览器禁止响铃</span>`);
+  }
+}
+
+cmdInput.onkeydown = async function(e){
+  if(e.key === 'Enter'){
+    const cmd = this.value.trim();
+    if(cmd) history.push(cmd);
+    historyPtr = history.length;
+    print(`<span class="c-green">root@ansi-test:~$</span> ${cmd}`);
+    if(cmd === 'help'){
+      print(`<span class="c-blue">==== 帮助 ====</span>`);
+      print(`help      查看帮助`);
+      print(`test      从头顺序播放全套动画`);
+      print(`clear     清屏`);
+      print(`time      当前时间`);
+      print(`beep      蜂鸣响铃`);
+      print(`random    随机彩虹文字`);
+      print(`chart     画柱状图`);
+    }else if(cmd === 'time'){
+      print(`<span class="c-cyan">当前时间：</span>` + new Date().toLocaleString());
+    }else if(cmd === 'test'){
+      await runSequenceTest();
+      return;
+    }else if(cmd === 'clear'){
+      term.innerHTML = '';
+    }else if(cmd === 'beep'){
+      beep();
+      print(`<span class="c-yellow">🔔 尝试播放蜂鸣</span>`);
+    }else if(cmd === 'random'){
+      randomColorText();
+    }else if(cmd === 'chart'){
+      drawBarChart([10,22,38,41,15,60,32]);
+    }else if(cmd){
+      print(`<span class="c-red">命令未找到：${cmd}</span>`);
+    }
+    this.value = '';
+    if(!running) addPrompt();
+  }else if(e.key === 'ArrowUp'){
+    e.preventDefault();
+    if(historyPtr>0){
+      historyPtr--;
+      this.value = history[historyPtr];
+    }
+  }else if(e.key === 'ArrowDown'){
+    e.preventDefault();
+    if(historyPtr < history.length-1){
+      historyPtr++;
+      this.value = history[historyPtr];
+    }else{
+      historyPtr = history.length;
+      this.value = '';
+    }
+  }
+}
+clsBtn.onclick = ()=>{
+  term.innerHTML = '';
+}
+// 初始只放提示符，不自动播放
+addPrompt();
+</script>
+</body>
+</html>

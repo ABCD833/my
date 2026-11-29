@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>控制台测试 文件打包下载</title>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui, sans-serif;}
+body{
+    min-height:100vh;
+    background: linear-gradient(135deg,#4158D0 0%,#C850C0 46%,#FFCC70 100%);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    color:#fff;
+    padding:20px;
+}
+.box{
+    background:rgba(255,255,255,0.15);
+    backdrop-filter:blur(12px);
+    padding:48px 60px;
+    border-radius:24px;
+    box-shadow:0 8px 32px rgba(0,0,0,0.2);
+    text-align:center;
+    border:1px solid rgba(255,255,255,0.25);
+    width: min(420px, 90vw);
+}
+h1{
+    font-size:28px;
+    margin-bottom:12px;
+}
+p.desc{
+    opacity:0.9;
+    margin-bottom:36px;
+    font-size:16px;
+}
+.download-btn{
+    padding:16px 42px;
+    font-size:20px;
+    font-weight:bold;
+    border:none;
+    border-radius:999px;
+    background:linear-gradient(90deg,#ff6b6b,#feca57);
+    color:white;
+    cursor:pointer;
+    transition:all 0.3s ease;
+    box-shadow:0 6px 18px rgba(255,107,107,0.35);
+    width:100%;
+}
+.download-btn:hover{
+    transform:translateY(-4px);
+    box-shadow:0 10px 26px rgba(255,107,107,0.45);
+}
+.download-btn:active{
+    transform:translateY(1px);
+}
+.download-btn:disabled{
+    opacity:0.7;
+    cursor:not-allowed;
+    transform:none;
+}
+.progress-wrap{
+    width:100%;
+    height:12px;
+    background:rgba(255,255,255,0.2);
+    border-radius:999px;
+    margin:20px 0 8px;
+    overflow:hidden;
+    display:none;
+}
+.progress-bar{
+    height:100%;
+    width:0%;
+    background:linear-gradient(90deg,#4ade80,#22c55e);
+    transition:width 0.15s linear;
+}
+.progress-text{
+    font-size:14px;
+    display:none;
+}
+.tip{
+    margin-top:24px;
+    font-size:14px;
+    opacity:0.8;
+}
+</style>
+</head>
+<body>
+<div class="box">
+    <h1>控制台测试</h1>
+    <p class="desc">点击按钮，自动读取当前路径文件打包下载</p >
+    <button class="download-btn" id="btn">📦 下载控制台测试</button>
+    <div class="progress-wrap" id="progressWrap">
+        <div class="progress-bar" id="progressBar"></div>
+    </div>
+    <div class="progress-text" id="progressText">0%</div>
+    <div class="tip">包含：py / java / html / cpp / c 文件</div>
+</div>
+
+<script>
+const btn = document.getElementById('btn');
+const progressWrap = document.getElementById('progressWrap');
+const progressBar = document.getElementById('progressBar');
+const progressText = document.getElementById('progressText');
+
+// 【服务器上的英文文件名】:【压缩包里显示的中文文件名】
+const fileList = [
+    {serverName: "test1.py", zipName: "控制台特性测试.py"},
+    {serverName: "test2.java", zipName: "控制台测试.java"},
+    {serverName: "test3.html", zipName: "控制台测试.html"},
+    {serverName: "test4.cpp", zipName: "控制台测试.cpp"},
+    {serverName: "test5.c", zipName: "控制台测试.c"}
+];
+const total = fileList.length;
+
+btn.onclick = async ()=>{
+    btn.disabled = true;
+    btn.innerText = "⏳ 正在打包...";
+    progressWrap.style.display = "block";
+    progressText.style.display = "block";
+    progressBar.style.width = "0%";
+    progressText.innerText = "0%";
+    const zip = new JSZip();
+    try{
+        for(let i=0; i<fileList.length; i++){
+            const item = fileList[i];
+            const res = await fetch(item.serverName);
+            if(!res.ok) throw new Error(`文件不存在：${item.serverName}`);
+            const blob = await res.blob();
+            zip.file(item.zipName, blob);
+            const percent = Math.round(((i+1)/total)*50);
+            progressBar.style.width = percent + "%";
+            progressText.innerText = percent + "%，正在读取："+item.zipName;
+        }
+        await zip.generateAsync({type:"blob"}, (metadata)=>{
+            const genPercent = 50 + Math.round(metadata.percent / 2);
+            progressBar.style.width = genPercent + "%";
+            progressText.innerText = genPercent + "%，正在生成压缩包";
+        }).then(zipBlob=>{
+            saveAs(zipBlob, "控制台测试.zip");
+            progressBar.style.width = "100%";
+            progressText.innerText = "100% ✅ 打包完成，开始下载";
+            btn.innerText = "✅ 下载完成！";
+        });
+    }catch(e){
+        alert("读取失败：" + e.message + "\n本地双击打开会报错，部署到网站后正常！");
+        console.error(e);
+    }
+    setTimeout(()=>{
+        btn.disabled = false;
+        btn.innerText = "📦 下载控制台测试";
+        progressWrap.style.display = "none";
+        progressText.style.display = "none";
+    },2500);
+}
+</script>
+</body>
+</html>
